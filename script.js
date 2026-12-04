@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   vertexPars,
@@ -16,11 +17,11 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   100,
 );
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 
 renderer.setSize(spotlight.clientWidth, spotlight.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setClearColor(0xdddcd7);
+renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.65;
 spotlight.appendChild(renderer.domElement);
@@ -39,13 +40,25 @@ const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 const planeHit = new THREE.Vector3();
 let uActive = 0;
 let active = false;
+let model;
+let targetRotX = 0;
+let targetRotY = 0;
 
-new GLTFLoader().load("/angel.glb", (gltf) => {
-  const model = gltf.scene;
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath("/draco/");
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+gltfLoader.load("/model.glb", (gltf) => {
+  model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
   model.position.sub(box.getCenter(new THREE.Vector3()));
 
-  const size = box.getSize(new THREE.Vector3());
+  if (window.innerWidth <= 640) {
+    model.position.y -= size.y * 0.12;
+  }
+
   const dist =
     Math.max(size.x, size.y, size.z) /
     (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
@@ -60,6 +73,8 @@ new GLTFLoader().load("/angel.glb", (gltf) => {
       shader.uniforms.uActive = { value: 0 };
       shader.uniforms.uRadius = { value: config.radius };
       shader.uniforms.uSoftness = { value: config.softness };
+      shader.uniforms.uGradMin = { value: -size.y / 2 };
+      shader.uniforms.uGradMax = { value: size.y / 2 };
 
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${vertexPars}`)
@@ -87,6 +102,8 @@ spotlight.addEventListener("mousemove", (e) => {
   const r = spotlight.getBoundingClientRect();
   mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  targetRotY = mouse.x * 0.3;
+  targetRotX = mouse.y * 0.2;
   active = true;
 });
 
@@ -103,6 +120,11 @@ function animate() {
 
   uHit.lerp(target, config.lerp);
   uActive += ((active ? 1 : 0) - uActive) * config.lerp;
+
+  if (model) {
+    model.rotation.y += (targetRotY - model.rotation.y) * 0.05;
+    model.rotation.x += (targetRotX - model.rotation.x) * 0.05;
+  }
 
   for (const s of shaders) {
     s.uniforms.uHitPoint.value.copy(uHit);

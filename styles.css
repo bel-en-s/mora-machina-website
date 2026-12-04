@@ -4,12 +4,137 @@
   box-sizing: border-box;
 }
 
+body {
+  position: relative;
+  overflow: hidden;
+}
+
+.site-header {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  right: 24px;
+  z-index: 10;
+}
+
+.site-title {
+  font-family: sans-serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+
+.site-header p {
+  margin-top: 16px;
+  font-family: sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: #ffffff;
+  opacity: 0.75;
+}
+
+.site-signature {
+  display: block;
+  margin-top: 12px;
+  text-align: right;
+  font-family: sans-serif;
+  font-size: 1.15rem;
+  color: #ffffff;
+  text-decoration: none;
+}
+
 .spotlight {
   width: 100%;
   height: 100svh;
-  background: #dddcd7;
+  background: linear-gradient(to top, #262626 0%, #8c8c8c 55%, #9a9a9a 100%);
 }
 
 canvas {
   display: block;
+}
+
+.site-nav {
+  position: absolute;
+  right: 24px;
+  top: 76%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.nav-link {
+  font-family: sans-serif;
+  font-size: 0.95rem;
+  color: #ffffff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.2s ease;
+}
+
+.nav-link span {
+  font-size: 0.8rem;
+  opacity: 0.5;
+}
+
+.nav-link:hover {
+  opacity: 0.6;
+}
+
+.site-footer {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-text {
+  font-family: sans-serif;
+  font-size: 0.85rem;
+  color: #ffffff;
+}
+
+.footer-logo-link {
+  display: inline-flex;
+}
+
+.footer-logo {
+  height: 64px;
+  width: auto;
+  filter: invert(1);
+}
+
+@media (max-width: 640px) {
+  .site-header {
+    top: 16px;
+    left: 16px;
+    right: 16px;
+  }
+
+  .site-header p {
+    max-width: none;
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+
+  .site-nav {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .site-footer {
+    left: 16px;
+    bottom: 16px;
+  }
+
+  .footer-logo {
+    height: 40px;
+  }
 }
