@@ -10,6 +10,92 @@ import {
 } from "./shaders.js";
 
 const spotlight = document.querySelector(".spotlight");
+const loader = document.querySelector(".loader");
+const loaderCounter = document.querySelector(".loader-counter");
+const loaderNumber = document.querySelector(".loader-counter h1");
+const loaderProgressFill = document.querySelector(".loader-progress-fill");
+
+let modelLoaded = false;
+const preload = { start: null, done: false, duration: 2.5 };
+
+function easeOutPower3(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function tickPreloader(now) {
+  if (preload.start === null) preload.start = now;
+  const t = Math.min((now - preload.start) / (preload.duration * 1000), 1);
+  const e = easeOutPower3(t);
+
+  if (loaderNumber) loaderNumber.textContent = Math.floor(e * 100);
+  if (loaderCounter) loaderCounter.style.transform = `scale(${0.25 + e * 0.75})`;
+  if (loaderProgressFill) loaderProgressFill.style.transform = `scaleX(${e})`;
+
+  if (t < 1) {
+    requestAnimationFrame(tickPreloader);
+  } else {
+    preload.done = true;
+    maybeHideLoader();
+  }
+}
+
+function maybeHideLoader() {
+  if (preload.done && modelLoaded && loader) {
+    loader.classList.add("hidden");
+    document.body.classList.add("reveal");
+  }
+}
+
+function splitLines(el) {
+  if (!el) return;
+  const words = el.textContent.trim().split(/\s+/);
+
+  const wordEls = words.map((w) => {
+    const span = document.createElement("span");
+    span.textContent = w;
+    return span;
+  });
+
+  el.textContent = "";
+  const frag = document.createDocumentFragment();
+  wordEls.forEach((w, i) => {
+    frag.appendChild(w);
+    if (i < wordEls.length - 1) frag.appendChild(document.createTextNode(" "));
+  });
+  el.appendChild(frag);
+
+  const lines = [];
+  let current = [];
+  let lastTop = null;
+  for (const w of wordEls) {
+    const top = w.offsetTop;
+    if (lastTop === null || Math.abs(top - lastTop) < 2) {
+      current.push(w);
+    } else {
+      lines.push(current);
+      current = [w];
+    }
+    lastTop = top;
+  }
+  if (current.length) lines.push(current);
+
+  el.textContent = "";
+  lines.forEach((lineWords, li) => {
+    const line = document.createElement("span");
+    line.className = "line";
+    const inner = document.createElement("span");
+    inner.className = "line-inner";
+    inner.style.transitionDelay = `${0.3 + li * 0.12}s`;
+    line.appendChild(inner);
+    lineWords.forEach((w, i) => {
+      inner.appendChild(w);
+      if (i < lineWords.length - 1) inner.appendChild(document.createTextNode(" "));
+    });
+    el.appendChild(line);
+  });
+}
+
+requestAnimationFrame(() => splitLines(document.querySelector(".site-header p")));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
   45,
@@ -55,14 +141,16 @@ gltfLoader.load("/model.glb", (gltf) => {
   const size = box.getSize(new THREE.Vector3());
   model.position.sub(box.getCenter(new THREE.Vector3()));
 
-  if (window.innerWidth <= 640) {
-    model.position.y -= size.y * 0.12;
+  const isMobile = window.innerWidth <= 640;
+
+  if (isMobile) {
+    model.position.y -= size.y * 0.24;
   }
 
   const dist =
     Math.max(size.x, size.y, size.z) /
     (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
-  camera.position.set(0, 0, dist * 1.75);
+  camera.position.set(0, 0, dist * (isMobile ? 2.25 : 1.75));
   camera.lookAt(0, 0, 0);
 
   model.traverse((node) => {
@@ -96,18 +184,50 @@ gltfLoader.load("/model.glb", (gltf) => {
   });
 
   scene.add(model);
+
+  modelLoaded = true;
+  maybeHideLoader();
 });
 
-spotlight.addEventListener("mousemove", (e) => {
+function handleMove(x, y) {
   const r = spotlight.getBoundingClientRect();
-  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  mouse.x = ((x - r.left) / r.width) * 2 - 1;
+  mouse.y = -((y - r.top) / r.height) * 2 + 1;
   targetRotY = mouse.x * 0.3;
   targetRotX = mouse.y * 0.2;
   active = true;
+}
+
+spotlight.addEventListener("mousemove", (e) => {
+  handleMove(e.clientX, e.clientY);
 });
 
 spotlight.addEventListener("mouseleave", () => {
+  active = false;
+});
+
+spotlight.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length > 0) handleMove(e.touches[0].clientX, e.touches[0].clientY);
+  },
+  { passive: true },
+);
+
+spotlight.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length > 0) handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    e.preventDefault();
+  },
+  { passive: false },
+);
+
+spotlight.addEventListener("touchend", () => {
+  active = false;
+});
+
+spotlight.addEventListener("touchcancel", () => {
   active = false;
 });
 
@@ -134,6 +254,7 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+requestAnimationFrame(tickPreloader);
 animate();
 
 window.addEventListener("resize", () => {
